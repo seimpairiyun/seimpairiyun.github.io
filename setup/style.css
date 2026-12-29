@@ -80,25 +80,99 @@ body {
   transform: translate3d(0, 0, 50vmin);
 } */
 
+/* Focusing a dock toggle must not scroll the scaled scene to the right. */
 [type="checkbox"] {
-    position: absolute;
-    left: 100%;
+    position: fixed;
+    left: 0;
+    top: 0;
+    margin: 0;
     opacity: 0;
     height: 0;
     width: 0;
 }
 
-label {
+/* Toggle dock: minimal horizontal pill centred at the bottom. */
+.dock {
     position: fixed;
     z-index: 100;
-    right: 1rem;
-    top: 12rem;
-    border-radius: 50%;
-    height: 44px;
-    width: 44px;
+    left: 50%;
+    bottom: max(14px, env(safe-area-inset-bottom));
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    gap: 2px;
+    padding: 5px;
+    border-radius: 999px;
+    background: rgba(255, 255, 255, 0.34);
+    -webkit-backdrop-filter: blur(18px) saturate(1.35);
+    backdrop-filter: blur(18px) saturate(1.35);
+    border: 1px solid rgba(255, 255, 255, 0.38);
+    box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
+    transition:
+        background var(--transition),
+        border-color var(--transition),
+        box-shadow var(--transition);
+}
+
+.dock label {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    height: 40px;
+    width: 40px;
+    border-radius: 999px;
     cursor: pointer;
-    transform: translate3d(0, 0, 50vmin)
-        translate(0, calc((var(--index) * -100%) + (var(--index) * -10px)));
+    color: #263449;
+    -webkit-tap-highlight-color: transparent;
+    transition:
+        transform 0.25s ease,
+        background 0.25s ease,
+        box-shadow 0.25s ease,
+        color 0.25s ease;
+}
+
+.dock label:hover {
+    transform: translateY(-1px);
+    background: rgba(255, 255, 255, 0.55);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.55);
+}
+
+.dock label svg {
+    width: 20px;
+    height: 20px;
+    opacity: 0.85;
+}
+
+/* Active states: soft white fill for cmd/move/play, deep navy for dark. */
+#cmd:checked ~ .dock label[for="cmd"],
+#move:checked ~ .dock label[for="move"],
+#play:checked ~ .dock label[for="play"] {
+    background: rgba(255, 255, 255, 0.82);
+    color: #111827;
+    box-shadow: inset 0 0 0 1px rgba(15, 23, 42, 0.07);
+}
+
+#dark:checked ~ .dock {
+    background: rgba(8, 12, 20, 0.36);
+    border-color: rgba(255, 255, 255, 0.14);
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.28);
+}
+
+#dark:checked ~ .dock label {
+    color: #e2e8f0;
+}
+
+#dark:checked ~ .dock label:hover {
+    background: rgba(255, 255, 255, 0.13);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.18);
+}
+
+#dark:checked ~ .dock label[for="dark"] {
+    background: rgba(15, 23, 42, 0.78);
+    color: #f8fafc;
+    box-shadow: inset 0 0 0 1px rgba(226, 232, 240, 0.16);
 }
 
 svg {
@@ -108,22 +182,6 @@ svg {
     top: 50%;
     left: 50%;
     transform: translate(-50%, -50%);
-}
-
-[for="cmd"] {
-    --index: 0;
-}
-
-[for="move"] {
-    --index: 1;
-}
-
-[for="play"] {
-    --index: 2;
-}
-
-[for="dark"] {
-    --index: 3;
 }
 
 #dark:checked ~ .scene__wrapper .light-cube div,
@@ -248,19 +306,25 @@ svg {
     --light: #fff;
 }
 
-:checked + label svg:last-of-type {
+#dark:checked ~ .dock label[for="dark"] svg:last-of-type,
+#play:checked ~ .dock label[for="play"] svg:last-of-type,
+#cmd:checked ~ .dock label[for="cmd"] svg:last-of-type,
+#move:checked ~ .dock label[for="move"] svg:last-of-type {
     display: block;
 }
 
-:checked + label svg:first-of-type {
+#dark:checked ~ .dock label[for="dark"] svg:first-of-type,
+#play:checked ~ .dock label[for="play"] svg:first-of-type,
+#cmd:checked ~ .dock label[for="cmd"] svg:first-of-type,
+#move:checked ~ .dock label[for="move"] svg:first-of-type {
     display: none;
 }
 
-label svg:last-of-type {
+.dock label svg:last-of-type {
     display: none;
 }
 
-[type="checkbox"]:focus-visible + label,
+.dock label:focus-visible,
 label:focus-visible,
 button:focus-visible {
     outline: 2px solid #5ed7ff;
@@ -275,22 +339,50 @@ button:focus-visible {
     display: flex;
     align-items: center;
     justify-content: center;
-    transform: scale(var(--scale)) translate3d(0, 0, 50vmin);
+    transform-origin: 50% 50vh;
+    transform: scale(var(--zoom-scale)) translate(var(--zoom-x), var(--zoom-y))
+        scale(var(--scale)) translate3d(0, 0, 50vmin);
 }
 
 .scene__wrapper {
     --zoom-scale: 1;
     --zoom-x: 0px;
     --zoom-y: 0px;
+    --desk-focus: 0;
+    position: relative;
     height: 100vh;
     overflow: hidden;
     touch-action: none;
-    transform: scale(var(--zoom-scale)) translate(var(--zoom-x), var(--zoom-y));
-    transform-origin: 50% 50%;
-    transition:
-        transform 0.5s cubic-bezier(0.22, 0.8, 0.24, 1),
-        background var(--transition);
+    transition: background var(--transition);
     background: var(--bg);
+}
+
+/* At close range, draw the desk texture at viewport resolution. This keeps
+   the underside and other intersecting faces out of the photo cutouts. */
+.scene__wrapper::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+        radial-gradient(ellipse at 39% 31%, #353e4be8, #202632f0 57%, #10131af5),
+        url("./img/desk.jpeg") center / clamp(480px, 56vw, 1100px) auto;
+    opacity: var(--desk-focus);
+    filter: brightness(calc(1 - 0.52 * var(--dark)));
+    transition: filter var(--transition);
+}
+
+.is-close .studio {
+    pointer-events: none;
+}
+
+/* Fade the faces, not their 3D parents: opacity on a parent flattens it. */
+.is-close :is(.cuboid__side, .window, .plant__plant, .chair__shadow, .desk__shadow) {
+    opacity: calc(1 - var(--desk-focus));
+}
+
+.is-close .desk__top > div:nth-of-type(6) {
+    backface-visibility: hidden;
 }
 
 .plane {
@@ -1006,6 +1098,10 @@ button:focus-visible {
     background-size: cover;
 }
 
+.monitor {
+    cursor: zoom-in;
+}
+
 .monitor--main {
     --width: calc(3 * var(--cm));
     --depth: calc(87 * var(--cm));
@@ -1040,6 +1136,7 @@ button:focus-visible {
 }
 
 .monitor iframe {
+    pointer-events: none;
     position: absolute;
     height: 650%;
     width: 650%;
@@ -1114,290 +1211,276 @@ button:focus-visible {
     background: var(--mac-two);
 }
 
-.keyboard {
-    --depth: calc(38 * var(--cm));
-    --width: calc(14 * var(--cm));
-    --height: calc(2.2 * var(--cm));
-    --z: calc(1.1 * var(--cm));
-}
-
-.keyboard > div {
-    background: linear-gradient(180deg, #363b45 0%, #1c1f26 45%, #090a0d 100%);
-    box-shadow: inset 0 0.15vmin rgba(255, 255, 255, 0.14);
-}
-
-.keyboard > div:nth-of-type(1) {
-    background: linear-gradient(180deg, #2a2e36 0%, #0b0c10 100%);
-}
-
-.keyboard > div:nth-of-type(5) {
-    border: calc((0.28 * var(--cm)) * 1vmin) solid transparent;
-    background:
-        linear-gradient(180deg, #2b3039 0%, #13151b 45%, #090a0d 100%) padding-box,
-        linear-gradient(
-                90deg,
-                #ff2d55,
-                #ff9f0a,
-                #ffe600,
-                #32ff7e,
-                #00d9ff,
-                #6c5ce7,
-                #ff2d55
-            )
-            border-box;
-}
-
-.keyboard > div:nth-of-type(2):after,
-.keyboard > div:nth-of-type(3):after,
-.keyboard > div:nth-of-type(4):after {
-    content: "";
+/* Laptop (Vivobook-style silver thin body) on the empty desk by the lamp. */
+.laptop {
+    --unit: calc(var(--cm) * 1vmin);
     position: absolute;
-    left: 4%;
-    right: 4%;
-    bottom: 14%;
-    height: 22%;
-    border-radius: 999px;
-    background: linear-gradient(90deg, #00e5ff, #7a5cff, #ff2bd6, #ffb300, #00e5ff);
-    box-shadow: 0 0 0.8vmin rgba(0, 229, 255, 0.75);
-}
-
-.keyboard__keys {
-    --depth: calc(36 * var(--cm));
-    --width: calc(12 * var(--cm));
-    --height: calc(3 * var(--cm));
-    --z: calc(1.6 * var(--cm));
-    --x: calc(1 * var(--cm));
-    --y: calc(1 * var(--cm));
-}
-
-.keyboard__keys > div {
-    background: #111318;
-}
-
-.keyboard__keys > div:nth-of-type(1),
-.keyboard__keys > div:nth-of-type(2),
-.keyboard__keys > div:nth-of-type(3),
-.keyboard__keys > div:nth-of-type(4) {
-    background: linear-gradient(180deg, #323640 0%, #15171c 55%, #07080a 100%);
-    box-shadow: inset 0 -0.2vmin 0.4vmin rgba(0, 229, 255, 0.55);
-}
-
-.keyboard__keys > div:nth-of-type(5) {
-    background: #06070a;
-    box-shadow: inset 0 0 1.4vmin rgba(0, 0, 0, 0.95);
-}
-
-.kb-deck {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: calc((36 * var(--cm)) * 1vmin);
-    height: calc((12 * var(--cm)) * 1vmin);
-    padding: calc((0.55 * var(--cm)) * 1vmin);
-    display: flex;
-    flex-direction: column;
-    gap: calc((0.22 * var(--cm)) * 1vmin);
-    border-radius: calc((0.6 * var(--cm)) * 1vmin);
-    overflow: hidden;
-    pointer-events: none;
-    transform-origin: 0% 0%;
-    transform: rotate(270deg) translate(-100%, 0%)
-        translateZ(calc((0.14 * var(--cm)) * 1vmin));
-    background: #05060a;
-    box-shadow:
-        inset 0 0 0 calc((0.16 * var(--cm)) * 1vmin) #30343d,
-        inset 0 0 1.5vmin rgba(0, 0, 0, 0.95);
-}
-
-.kb-deck::before {
-    content: "";
-    position: absolute;
-    inset: calc((0.42 * var(--cm)) * 1vmin);
-    border-radius: calc((0.35 * var(--cm)) * 1vmin);
-    background: linear-gradient(
-        90deg,
-        #ff2d55,
-        #ff9f0a,
-        #ffe600,
-        #32ff7e,
-        #00d9ff,
-        #5e5ce6,
-        #ff2bd6,
-        #ff2d55
-    );
-    opacity: 0.65;
-    animation: rgb-hue 8s linear infinite;
-}
-
-.kb-row {
-    position: relative;
-    display: flex;
-    flex: 1 1 0;
-    gap: calc((0.2 * var(--cm)) * 1vmin);
-    min-height: 0;
-}
-
-.kb-key {
-    flex: var(--u, 1) 1 0;
-    min-width: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    overflow: hidden;
-    border-radius: calc((0.22 * var(--cm)) * 1vmin);
-    color: rgba(235, 245, 255, 0.82);
-    font-size: calc((0.74 * var(--cm)) * 1vmin);
-    font-weight: 700;
-    line-height: 1;
-    letter-spacing: 0.01em;
-    text-shadow: 0 0.1vmin 0.35vmin hsl(var(--hue, 200) 100% 60% / 0.75);
-    background: linear-gradient(
-        180deg,
-        #373c47 0%,
-        #1d2129 40%,
-        #0c0e12 92%,
-        hsl(var(--hue, 200) 100% 55%) 100%
-    );
-    box-shadow:
-        0 0.16vmin 0.35vmin hsl(var(--hue, 200) 100% 55% / 0.4),
-        inset 0 0.14vmin 0.08vmin rgba(255, 255, 255, 0.22),
-        inset 0 -0.18vmin 0.12vmin rgba(0, 0, 0, 0.72);
-}
-
-.keyboard__base {
+    top: 77%;
+    left: 58%;
+    width: calc(32.5 * var(--unit));
+    height: calc(22.7 * var(--unit));
+    transform-origin: 0 0;
+    transform: translateZ(calc(66 * var(--cm) * 1vmin)) rotate(-90deg) translateX(-50%);
     transform-style: preserve-3d;
-    height: calc((38 * var(--cm)) * 1vmin);
-    width: calc((14 * var(--cm)) * 1vmin);
+}
+
+.laptop__base {
+    --width: calc(32.5 * var(--cm));
+    --depth: calc(22.7 * var(--cm));
+    --height: calc(1.6 * var(--cm));
+    --z: calc(4.3 * var(--cm));
+}
+
+.laptop__base div {
+    background: linear-gradient(180deg, #dfe3e8, #c7ccd4 60%, #a9afba);
+}
+
+.laptop__base div:nth-of-type(5) {
+    background: linear-gradient(90deg, #e3e6eb, #cfd4dc 55%, #b4bac4);
+    box-shadow: inset 0 0 0 calc((0.3 * var(--cm)) * 1vmin) rgba(90, 100, 115, 0.25);
+}
+
+/* Trackpad hint on the palm rest (front edge of the top face). */
+.laptop__base div:nth-of-type(5)::before {
+    content: "";
+    position: absolute;
+    left: 32%;
+    right: 32%;
+    bottom: 7%;
+    height: 27%;
+    border: calc((0.18 * var(--cm)) * 1vmin) solid rgba(70, 80, 95, 0.35);
+    border-radius: calc((0.7 * var(--cm)) * 1vmin);
+    background: rgba(255, 255, 255, 0.14);
+}
+
+.laptop__hinge {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: calc(32.5 * var(--unit));
+    height: 0;
+    transform: translateZ(calc(5.1 * var(--unit))) rotateX(12deg);
+    transform-style: preserve-3d;
+}
+
+.laptop__screen {
+    --width: calc(32.5 * var(--cm));
+    --depth: calc(1.1 * var(--cm));
+    --height: calc(21.5 * var(--cm));
+    --z: calc(10.75 * var(--cm));
+}
+
+.laptop__screen div {
+    background: #c9ced6;
+}
+
+/* Display face (toward the chair) with a dark bezel inset. */
+.laptop__screen div:nth-of-type(1) {
+    background: #101216;
+}
+
+.laptop__screen > div:nth-of-type(1)::before {
+    content: "";
+    position: absolute;
+    inset: 7% 5%;
+    border-radius: 2px;
+    background: url("./img/desktop1-kali.jpg") center / cover #0b0e14;
+    filter: brightness(1.35) saturate(1.25);
+    box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.08);
+}
+
+.laptop__screen div:nth-of-type(2) {
+    background: linear-gradient(180deg, #dde1e7, #b9bfc9);
+}
+
+/* Aesthetic riser stand under the laptop: oak plate (top at 3.5cm),
+   two matte-black side-panel legs and a silver front lip. */
+.laptop__stand {
+    --width: calc(34.5 * var(--cm));
+    --depth: calc(24 * var(--cm));
+    --height: calc(0.7 * var(--cm));
+    --z: calc(3.15 * var(--cm));
+    --x: calc(-1 * var(--cm));
+    --y: calc(-0.65 * var(--cm));
+}
+
+.laptop__stand div {
+    background: linear-gradient(180deg, #b0824f, #91653a);
+}
+
+.laptop__stand div:nth-of-type(1) {
+    background: linear-gradient(180deg, #c09a68, #a67c4e);
+}
+
+.laptop__stand div:nth-of-type(5) {
+    background: url("./img/wood.jpeg") center / cover #b98d5f;
+}
+
+.laptop__stand div:nth-of-type(6) {
+    background: #8a5f36;
+}
+
+.laptop__stand-leg {
+    --width: calc(1.4 * var(--cm));
+    --depth: calc(18 * var(--cm));
+    --height: calc(2.8 * var(--cm));
+    --z: calc(1.4 * var(--cm));
+    --y: calc(3.5 * var(--cm));
+}
+
+.laptop__stand-leg--left {
+    --x: calc(1.5 * var(--cm));
+}
+
+.laptop__stand-leg--right {
+    --x: calc(29.6 * var(--cm));
+}
+
+.laptop__stand-leg div {
+    background: linear-gradient(180deg, #33363d, #22242a);
+}
+
+.laptop__stand-leg div:nth-of-type(1) {
+    background: linear-gradient(90deg, #3d4149, #2a2d33);
+}
+
+.laptop__stand-leg div:nth-of-type(5) {
+    background: linear-gradient(90deg, #43474f, #2e3138);
+}
+
+.laptop__stand-lip {
+    --width: calc(29 * var(--cm));
+    --depth: calc(0.8 * var(--cm));
+    --height: calc(0.8 * var(--cm));
+    --z: calc(3.9 * var(--cm));
+    --x: calc(1.75 * var(--cm));
+    --y: calc(22.55 * var(--cm));
+}
+
+.laptop__stand-lip div {
+    background: linear-gradient(180deg, #d7dbe1, #aeb4be);
+}
+
+.laptop__stand-lip div:nth-of-type(5) {
+    background: linear-gradient(90deg, #e6e9ee, #c3c9d1 55%, #a9b0ba);
+}
+
+/* One transparent desk coordinate system, with the tops facing the monitors.
+   Lay the photos out at a higher resolution so zoom never enlarges a tiny
+   raster of the keyboard or the scroll wheel. */
+.keyboard__base {
+    --resolution: 2;
+    --unit: calc(var(--cm) * var(--resolution) * 1vmin);
+    position: absolute;
     top: 50%;
     left: 60%;
+    width: calc(35.3 * var(--unit));
+    height: calc(10.8 * var(--unit));
+    transform-origin: 0 0;
+    transform: translateZ(calc(66.1 * var(--cm) * 1vmin)) rotate(-90deg)
+        scale3d(calc(1 / var(--resolution)), calc(1 / var(--resolution)), calc(1 / var(--resolution)))
+        translateX(-50%);
+    user-select: none;
+}
+
+.is-close .keyboard__base {
+    --resolution: 16;
+}
+
+.is-close .keyboard__base,
+.is-close .keyboard,
+.is-close .mouse {
+    transform-style: flat;
+}
+
+.keyboard {
     position: absolute;
-    transform: translate3d(0, -50%, calc((66 * var(--cm)) * 1vmin));
-}
-
-.mousemat {
-    height: 260%;
-    width: 200%;
-    background: url("./img/mousepad.gif");
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate3d(-50%, -50%, calc(var(--cm) * 0.1vmin));
-}
-
-.peripheral-glow {
-    --glow-blur: calc((1.15 * var(--cm)) * 1vmin);
-    position: absolute;
-    pointer-events: none;
-    border-radius: 50%;
-    background: linear-gradient(
-        90deg,
-        #ff2d55,
-        #ff9f0a,
-        #ffe600,
-        #32ff7e,
-        #00d9ff,
-        #5e5ce6,
-        #ff2bd6,
-        #ff2d55
-    );
-    filter: blur(var(--glow-blur));
-    opacity: 0.62;
-    transform: translate3d(0, 0, calc((0.45 * var(--cm)) * 1vmin));
-    animation: rgb-glow 7s linear infinite;
-}
-
-.peripheral-glow--keyboard {
-    left: calc((-1.8 * var(--cm)) * 1vmin);
-    top: calc((-1.8 * var(--cm)) * 1vmin);
-    width: calc((17.6 * var(--cm)) * 1vmin);
-    height: calc((41.6 * var(--cm)) * 1vmin);
-    border-radius: calc((2.5 * var(--cm)) * 1vmin);
-}
-
-.peripheral-glow--mouse {
-    left: calc(18% - (1.4 * var(--cm)) * 1vmin);
-    top: calc(-44% - (1.4 * var(--cm)) * 1vmin);
-    width: calc((13.3 * var(--cm)) * 1vmin);
-    height: calc((11.3 * var(--cm)) * 1vmin);
-    opacity: 0.75;
+    inset: 0;
 }
 
 .mouse {
-    --depth: calc(8.5 * var(--cm));
-    --width: calc(10.5 * var(--cm));
-    --height: calc(4.5 * var(--cm));
-    --z: calc(2.25 * var(--cm));
-    top: -44%;
-    left: 18%;
-}
-
-.mouse > div {
-    background: linear-gradient(180deg, #343944 0%, #1a1d24 42%, #090a0d 100%);
-}
-
-.mouse > div:nth-of-type(1) {
-    background: linear-gradient(180deg, #24272f 0%, #08090b 100%);
-}
-
-.mouse > div:nth-of-type(2),
-.mouse > div:nth-of-type(3),
-.mouse > div:nth-of-type(4) {
-    box-shadow: inset 0 -0.15vmin 0.35vmin rgba(0, 0, 0, 0.8);
-}
-
-.mouse > div:nth-of-type(2):after,
-.mouse > div:nth-of-type(3):after,
-.mouse > div:nth-of-type(4):after {
-    content: "";
     position: absolute;
-    left: 5%;
-    right: 5%;
-    bottom: 8%;
-    height: 16%;
-    border-radius: 999px;
-    background: linear-gradient(90deg, #00e5ff, #7a5cff, #ff2bd6, #ffb300, #00e5ff);
-    box-shadow: 0 0 0.7vmin rgba(255, 43, 214, 0.8);
+    left: calc(100% + 2.7 * var(--unit));
+    top: 50%;
+    height: calc(10.03 * var(--unit));
+    aspect-ratio: 705 / 1294;
+    transform: translateY(-50%);
 }
 
-.mouse > div:nth-of-type(5) {
-    border-radius: 47% 47% 45% 45% / 52% 52% 48% 48%;
-    background:
-        linear-gradient(
-                90deg,
-                transparent 48.8%,
-                rgba(0, 0, 0, 0.85) 49.6% 50.4%,
-                rgba(255, 255, 255, 0.22) 50.9%,
-                transparent 51.5%
-            )
-            50% 0 / 100% 42% no-repeat,
-        radial-gradient(
-            ellipse 18% 12% at 50% 68%,
-            rgba(0, 229, 255, 0.95),
-            rgba(0, 229, 255, 0.35) 45%,
-            transparent 78%
-        ),
-        radial-gradient(ellipse at 42% 34%, rgba(255, 255, 255, 0.42), transparent 46%),
-        linear-gradient(180deg, #596174 0%, #2a303d 38%, #101319 100%);
-    box-shadow:
-        inset 0 0 0 0.16vmin rgba(255, 255, 255, 0.2),
-        inset 0 -0.35vmin 0.7vmin rgba(0, 0, 0, 0.6),
-        0 0 1.2vmin rgba(0, 229, 255, 0.4);
-}
-
-.mouse > div:nth-of-type(5):after {
-    content: "";
+.keyboard__base img {
     position: absolute;
-    top: 9%;
+    display: block;
+    pointer-events: none;
+}
+
+/* Fit the original keyboard's visible edges, ignoring its internal clear margin. */
+.kb-deck {
     left: 50%;
-    width: 15%;
-    height: 27%;
-    transform: translateX(-50%);
-    border-radius: 999px;
-    background: linear-gradient(180deg, #ffffff, #7ef3ff 30%, #6a5cff 68%, #ff2bd6);
-    box-shadow:
-        0 0 0.6vmin rgba(0, 229, 255, 1),
-        0 0 1.1vmin rgba(255, 43, 214, 0.6),
-        inset 0 0 0.2vmin rgba(0, 0, 0, 0.45);
+    top: 50%;
+    width: 101.8%;
+    height: auto;
+    transform: translate3d(-50%, -49%, calc(1.05 * var(--unit)));
+    filter: drop-shadow(0 calc(0.18 * var(--unit)) calc(0.2 * var(--unit)) #12142366);
+}
+
+/* A curved lower shell gives the mouse depth in the oblique room view. */
+.scene__wrapper:not(.is-close) .mouse::after {
+    content: "";
+    position: absolute;
+    inset: 3% 1%;
+    border-radius: 42% 42% 48% 48% / 35% 35% 54% 54%;
+    transform: translateZ(calc(0.78 * var(--unit)));
+    background: linear-gradient(110deg, #b7c7e1, #f4f8ff 46%, #9baabf);
+    box-shadow: 0 calc(0.13 * var(--unit)) calc(0.42 * var(--unit)) #9d70ff;
+}
+
+.mouse__photo {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    transform: translateZ(calc(1.6 * var(--unit)));
+    filter: brightness(calc(1 - var(--dark) * 0.18))
+        drop-shadow(0 calc(0.24 * var(--unit)) calc(0.28 * var(--unit)) #10112588);
+    transition: filter var(--transition);
+}
+
+/* Diffuse light on the bare desk, not an opaque keyboard base. */
+.keyboard::before,
+.mouse::before {
+    content: "";
+    position: absolute;
+    pointer-events: none;
+    --glow-blur: calc(0.95 * var(--unit));
+    filter: blur(var(--glow-blur));
+    animation: rgb-glow 5s ease-in-out infinite alternate;
+}
+
+.keyboard::before {
+    inset: -3% -1%;
+    border-radius: 12% / 30%;
+    background: linear-gradient(90deg, #34e8ff, #4487ff, #c777ff, #ff65b8, #ff8e47);
+    opacity: 0.52;
+}
+
+.mouse::before {
+    inset: -4% -7%;
+    border-radius: 46% 46% 49% 49% / 39% 39% 55% 55%;
+    background: linear-gradient(115deg, #0be4ff 22%, #9a74ff 55%, #ff52bb 80%);
+    opacity: 0.72;
+}
+
+/* Deskmat under keyboard + mouse (animated sticker collage with RGB edge). */
+.deskmate {
+    position: absolute;
+    left: -4%;
+    top: 50%;
+    width: 132%;
+    aspect-ratio: 512 / 192;
+    transform: translateY(-50%) translateZ(calc(0.15 * var(--unit)));
+    border-radius: calc(0.7 * var(--unit));
+    background: url("./img/deskmate.gif") center / cover no-repeat #17181d;
+    box-shadow: 0 calc(0.2 * var(--unit)) calc(0.4 * var(--unit)) rgba(8, 8, 18, 0.45);
+    pointer-events: none;
 }
 
 .logo-canvas {
@@ -1911,21 +1994,23 @@ button {
     opacity: 1;
     visibility: visible;
     transform: translateY(0) scale(1);
+    transform-origin: 50% 100%;
     pointer-events: none;
     transition:
-        opacity 0.18s ease,
-        transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1),
+        opacity 0.2s ease,
+        transform 0.5s cubic-bezier(0.22, 0.8, 0.24, 1),
         visibility 0s linear 0s;
 }
 
+/* Hide: the terminal slides straight down, out of the viewport. */
 .terminal-window.hide {
     opacity: 0;
     visibility: hidden;
-    transform: translateY(18px) scale(0.96);
+    transform: translateY(calc(100vh + 3rem)) scale(0.98);
     transition:
-        opacity 0.16s ease,
-        transform 0.2s ease,
-        visibility 0s linear 0.2s;
+        opacity 0.45s ease,
+        transform 0.5s cubic-bezier(0.33, 0, 0.67, 1),
+        visibility 0s linear 0.52s;
 }
 
 .terminal-window > div {
@@ -1942,7 +2027,7 @@ button {
     max-width: 700px;
     margin: 90px auto 20px;
     pointer-events: none;
-    transform-origin: 90% 90%;
+    transform-origin: 50% 100%;
     transition:
         transform 0.28s cubic-bezier(0.4, 0, 0.2, 1),
         opacity 0.2s ease;
@@ -2340,11 +2425,11 @@ button {
 
 @keyframes rgb-glow {
     from {
-        filter: blur(var(--glow-blur)) hue-rotate(0deg);
+        filter: blur(var(--glow-blur)) hue-rotate(-18deg);
     }
 
     to {
-        filter: blur(var(--glow-blur)) hue-rotate(360deg);
+        filter: blur(var(--glow-blur)) hue-rotate(18deg);
     }
 }
 
@@ -2353,8 +2438,8 @@ button {
         --transition: 0s;
     }
 
-    .kb-deck::before,
-    .peripheral-glow {
+    .keyboard::before,
+    .mouse::before {
         animation: none;
     }
 

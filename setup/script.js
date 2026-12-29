@@ -38,109 +38,6 @@
         blinds.append(fragment);
     }
 
-    /* RGB keyboard deck: [key units, legend] per row (5 x 15u compact layout). */
-    const kbKeys = $(".keyboard__keys > div:nth-of-type(5)");
-    if (kbKeys) {
-        const rows = [
-            [
-                [1, "Esc"],
-                [1, "1"],
-                [1, "2"],
-                [1, "3"],
-                [1, "4"],
-                [1, "5"],
-                [1, "6"],
-                [1, "7"],
-                [1, "8"],
-                [1, "9"],
-                [1, "0"],
-                [1, "-"],
-                [1, "="],
-                [2, "Bksp"],
-            ],
-            [
-                [1.5, "Tab"],
-                [1, "Q"],
-                [1, "W"],
-                [1, "E"],
-                [1, "R"],
-                [1, "T"],
-                [1, "Y"],
-                [1, "U"],
-                [1, "I"],
-                [1, "O"],
-                [1, "P"],
-                [1, "["],
-                [1, "]"],
-                [1.5, "\\"],
-            ],
-            [
-                [1.75, "Caps"],
-                [1, "A"],
-                [1, "S"],
-                [1, "D"],
-                [1, "F"],
-                [1, "G"],
-                [1, "H"],
-                [1, "J"],
-                [1, "K"],
-                [1, "L"],
-                [1, ";"],
-                [1, "'"],
-                [2.25, "Enter"],
-            ],
-            [
-                [2.25, "Shift"],
-                [1, "Z"],
-                [1, "X"],
-                [1, "C"],
-                [1, "V"],
-                [1, "B"],
-                [1, "N"],
-                [1, "M"],
-                [1, ","],
-                [1, "."],
-                [1, "/"],
-                [2.75, "Shift"],
-            ],
-            [
-                [1.25, "Ctrl"],
-                [1.25, "Win"],
-                [1.25, "Alt"],
-                [5.25, ""],
-                [1, "Alt"],
-                [1, "Fn"],
-                [1, "Ctrl"],
-                [1, "←"],
-                [1, "↓"],
-                [1, "→"],
-            ],
-        ];
-        const deck = document.createElement("div");
-        deck.className = "kb-deck";
-        deck.setAttribute("aria-hidden", "true");
-        rows.forEach((row, rowIndex) => {
-            const rowEl = document.createElement("div");
-            rowEl.className = "kb-row";
-            const total = row.reduce((sum, [unit]) => sum + unit, 0);
-            let position = 0;
-            for (const [unit, label] of row) {
-                const key = document.createElement("span");
-                key.className = "kb-key";
-                key.style.setProperty("--u", unit);
-                key.style.setProperty(
-                    "--hue",
-                    Math.round(((position + unit / 2) / total) * 300 + rowIndex * 14) % 360,
-                );
-                if (label) key.textContent = label;
-                position += unit;
-                rowEl.append(key);
-            }
-            deck.append(rowEl);
-        });
-        kbKeys.append(deck);
-    }
-
     /* Scene toggles */
     const playToggle = $("#play");
     const playLabel = $('label[for="play"]');
@@ -246,16 +143,27 @@
         }
     };
 
+    const dock = $(".dock");
+    const devices = $$(".keyboard, .mouse", sceneWrapper);
+    let zoomProgress = 0;
     const fitPeripheralZoom = () => {
+        // Measure at room scale, then fit the two photos, leaving the dock clear.
+        const style = sceneWrapper.style;
+        style.removeProperty("--zoom-scale");
+        style.removeProperty("--zoom-x");
+        style.removeProperty("--zoom-y");
+        sceneWrapper.classList.toggle("is-close", zoomProgress > 0.12);
+        const focus = Math.min(1, Math.max(0, (zoomProgress - 0.38) / 0.32));
+        style.setProperty("--desk-focus", focus);
+        if (!zoomProgress) return;
+
         const vw = window.innerWidth;
         const vh = window.innerHeight;
         let left = Infinity;
         let top = Infinity;
         let right = -Infinity;
         let bottom = -Infinity;
-        for (const selector of [".mousemat", ".keyboard", ".mouse"]) {
-            const el = $(selector);
-            if (!el) continue;
+        for (const el of devices) {
             const rect = el.getBoundingClientRect();
             if (!rect.width && !rect.height) continue;
             left = Math.min(left, rect.left);
@@ -266,27 +174,45 @@
         if (!Number.isFinite(left)) return;
         const focusWidth = Math.max(right - left, 1);
         const focusHeight = Math.max(bottom - top, 1);
-        const scale = Math.max(
-            1.8,
-            Math.min(6.5, (vw * 0.86) / focusWidth, (vh * 0.72) / focusHeight),
-        );
-        const focusX = (left + right) / 2;
-        const focusY = (top + bottom) / 2;
-        sceneWrapper.style.setProperty("--zoom-scale", Math.round(scale * 100) / 100);
-        sceneWrapper.style.setProperty("--zoom-x", `${Math.round(vw / 2 - focusX)}px`);
-        sceneWrapper.style.setProperty("--zoom-y", `${Math.round(vh / 2 - focusY)}px`);
+        const controls = dock.getBoundingClientRect();
+        const sideDock = controls.height > controls.width;
+        const width = sideDock ? Math.min(vw * 0.78, 2 * (controls.left - 24) - vw) : vw * 0.9;
+        const scale = Math.max(1, Math.min(13, width / focusWidth, (vh * 0.78) / focusHeight));
+        // Translation is applied before scaling, including bottom dock clearance.
+        const overlap = sideDock ? 0 : Math.max(0, (vh + scale * focusHeight) / 2 + 28 - controls.top);
+        const offsetX = (vw - left - right) / 2;
+        const offsetY = (vh - top - bottom) / 2 - overlap / scale;
+        style.setProperty("--zoom-scale", 1 + (scale - 1) * zoomProgress);
+        style.setProperty("--zoom-x", `${offsetX * zoomProgress}px`);
+        style.setProperty("--zoom-y", `${offsetY * zoomProgress}px`);
     };
 
-    const refreshPeripheralZoom = () => {
-        if (!peripheralZoom) return;
-        const previousTransition = sceneWrapper.style.transition;
-        sceneWrapper.style.transition = "none";
-        sceneWrapper.style.setProperty("--zoom-scale", 1);
-        sceneWrapper.style.setProperty("--zoom-x", "0px");
-        sceneWrapper.style.setProperty("--zoom-y", "0px");
-        fitPeripheralZoom();
-        void sceneWrapper.offsetWidth;
-        sceneWrapper.style.transition = previousTransition;
+    /* Zoom camera: top view from above the desk. --rotate-x -80 /
+       --rotate-y -55 makes the desk surface face the camera almost
+       head-on (total rotateY -90), so keyboard + mouse read clearly. */
+    const ZOOM_ROT = { x: -80, y: -55 };
+    let zoomTweenId = 0;
+    const tweenCamera = (toX, toY, onDone) => {
+        const my = ++zoomTweenId;
+        const fromX = currentX;
+        const fromY = currentY;
+        const fromZoom = zoomProgress;
+        const toZoom = peripheralZoom ? 1 : 0;
+        const dur = reduceMotion.matches ? 1 : 720;
+        const t0 = performance.now();
+        const step = (now) => {
+            if (my !== zoomTweenId) return;
+            const t = Math.max(0, Math.min(1, (now - t0) / dur));
+            const e = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+            currentX = targetX = fromX + (toX - fromX) * e;
+            currentY = targetY = fromY + (toY - fromY) * e;
+            zoomProgress = fromZoom + (toZoom - fromZoom) * e;
+            applyRotation();
+            fitPeripheralZoom();
+            if (t < 1) requestAnimationFrame(step);
+            else if (onDone) onDone();
+        };
+        requestAnimationFrame(step);
     };
 
     const setPeripheralZoom = (on) => {
@@ -297,20 +223,16 @@
             dragPointer = null;
             sceneWrapper.classList.remove("is-dragging");
             stopCamera();
-            currentX = targetX = -24;
-            currentY = targetY = -24;
-            applyRotation();
-            fitPeripheralZoom();
             sceneWrapper.classList.add("is-peripheral-zoom");
+            tweenCamera(ZOOM_ROT.x, ZOOM_ROT.y);
             return;
         }
         sceneWrapper.classList.remove("is-peripheral-zoom");
-        sceneWrapper.style.removeProperty("--zoom-scale");
-        sceneWrapper.style.removeProperty("--zoom-x");
-        sceneWrapper.style.removeProperty("--zoom-y");
-        if (!dragMode && !reduceMotion.matches && hasPointer) {
-            aimAt(lastPointerX, lastPointerY);
-        }
+        tweenCamera(-24, -24, () => {
+            if (!dragMode && !reduceMotion.matches && hasPointer) {
+                aimAt(lastPointerX, lastPointerY);
+            }
+        });
     };
 
     moveToggle.addEventListener("change", () => {
@@ -332,21 +254,48 @@
         choose(name);
     };
 
-    const activateScene = (target) => {
+    /* 3D hit-testing can land on .scene. A monitor's touch margin must
+       never turn a tap on the keyboard or mouse into a zoom. */
+    const screens = $$(".monitor > .cuboid__side:nth-of-type(3)", sceneWrapper);
+    const containsPoint = (el, { x, y }, pad = 0) => {
+        const r = el.getBoundingClientRect();
+        return r.width > 0 && r.height > 0 &&
+            x >= r.left - pad && x <= r.right + pad && y >= r.top - pad && y <= r.bottom + pad;
+    };
+
+    const pointInMonitorScreen = (point) => {
+        const pad = Math.min(12, 0.02 * Math.min(viewportWidth, viewportHeight));
+        for (const screen of screens) {
+            if (containsPoint(screen, point, pad)) return true;
+        }
+        return false;
+    };
+
+    const activateScene = (target, point) => {
         if (peripheralZoom) {
             setPeripheralZoom(false);
             return;
         }
         if (!(target instanceof Element)) return;
         if (target.closest(".keyboard__base") && sceneWrapper.contains(target)) {
-            setPeripheralZoom(true);
             return;
         }
         const hit = target.closest(".monitor, .desk, .shelf");
+        if (hit && hit.classList.contains("monitor") && sceneWrapper.contains(hit)) {
+            setPeripheralZoom(true);
+            return;
+        }
+        if (point) {
+            for (const device of devices) {
+                if (containsPoint(device, point, 1)) return;
+            }
+            if (pointInMonitorScreen(point)) {
+                setPeripheralZoom(true);
+                return;
+            }
+        }
         if (!hit || !sceneWrapper.contains(hit)) return;
-        if (hit.classList.contains("monitor")) {
-            runSceneCommand("play");
-        } else if (hit.classList.contains("desk")) {
+        if (hit.classList.contains("desk")) {
             runSceneCommand("projects");
         } else if (hit.classList.contains("shelf")) {
             runSceneCommand("skills");
@@ -391,7 +340,7 @@
         if (press && event.pointerId === press.pointerId) {
             const action = press.moved ? null : press.target;
             press = null;
-            if (action) activateScene(action);
+            if (action) activateScene(action, { x: event.clientX, y: event.clientY });
         }
         endDrag(event);
     });
@@ -413,7 +362,7 @@
             ) {
                 press.moved = true;
             }
-            if (reduceMotion.matches || peripheralZoom) return;
+            if (reduceMotion.matches || peripheralZoom || zoomProgress) return;
             if (dragMode) {
                 if (dragging && event.pointerId === dragPointer) {
                     dragScene(event.clientX, event.clientY);
@@ -430,7 +379,7 @@
         () => {
             viewportWidth = window.innerWidth;
             viewportHeight = window.innerHeight;
-            if (peripheralZoom) refreshPeripheralZoom();
+            if (zoomProgress) fitPeripheralZoom();
         },
         { passive: true },
     );
